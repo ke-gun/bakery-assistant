@@ -16,7 +16,7 @@ button{padding:7px 11px;border:0;border-radius:6px;background:#5c3a21;color:#fff
 </style>
 </head>
 <body>
-<div class="box" id="log" style="color:#d35400;font-size:13px;font-weight:bold">💬 아래 주황색 버튼을 누르고 말씀하세요. (예: 단팥 30초, 슈크림 1분 20초)</div>
+<div class="box" id="log" style="color:#d35400;font-size:13px;font-weight:bold">💬 아래 주황색 버튼을 누르고 말씀하세요. (예: 단팥 30초, 슈빵 10분)</div>
 
 <div class="box"><h3>⏱️ 동시 타이머 (분·초 지원 / 개별 정지)</h3><div id="tList"></div></div>
 
@@ -51,7 +51,6 @@ let d=JSON.parse(localStorage.getItem('bk2'))||{url:"",s:["08:00-09:30 | 1차발
 let ts=[],on=0,rec,aInt,lastM=-1,speaking=false,wakeLock=null,koVoice=null;
 csvUrl.value=d.url||"";
 
-// 가장 부드러운 한국어 음성 찾기
 function loadVoice(){
   let vs=speechSynthesis.getVoices().filter(v=>v.lang.includes('ko'));
   koVoice=vs.find(v=>v.name.includes('Google')||v.name.includes('유나')||v.name.includes('선히')||v.name.includes('Natural'))||vs[0]||null;
@@ -59,7 +58,6 @@ function loadVoice(){
 speechSynthesis.onvoiceschanged=loadVoice;
 loadVoice();
 
-// 화면 꺼짐 방지 제어
 async function setWake(enable){
   try{
     if(enable && 'wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen');
@@ -89,9 +87,10 @@ function fmtTime(sec){
 
 function addT(n,totalSec){
   let labelTime=fmtTime(totalSec).trim();
-  ts.push({id:Math.random(),n,labelTime,e:Date.now()+totalSec*1000,r:0});
+  let finalName=n||labelTime;
+  ts.push({id:Math.random(),n:finalName,labelTime,e:Date.now()+totalSec*1000,r:0});
   draw();
-  say(`네, ${n} ${labelTime} 타이머를 실행하겠습니다.`);
+  say(`네, ${finalName} ${labelTime} 타이머를 실행하겠습니다.`);
 }
 
 function ackAll(){
@@ -136,11 +135,20 @@ function chk(){
   say(f?`현재 ${now} 기준, 정상 작업은 ${f.split('|')[1]} 입니다. 늦어졌다면 ${f.split('|')[2]||"작업 속도를 조금 높여주세요."}`:`현재 ${now}에는 등록된 표준 공정이 없습니다.`);
 }
 
-function run(t){
+// 한글 숫자 발음 보정 함수
+function fixKorNum(str){
+  return str.replace(/일분/g,'1분').replace(/이분/g,'2분').replace(/삼분/g,'3분')
+            .replace(/사분/g,'4분').replace(/오분/g,'5분').replace(/육분/g,'6분')
+            .replace(/칠분/g,'7분').replace(/팔분/g,'8분').replace(/구분/g,'9분')
+            .replace(/십분/g,'10분').replace(/십초/g,'10초').replace(/이십초/g,'20초')
+            .replace(/삼십초/g,'30초').replace(/사십초/g,'40초').replace(/오십초/g,'50초');
+}
+
+function run(rawText){
+  let t=fixKorNum(rawText.trim());
   log.innerText="🎤 인식됨: "+t;
   if(t.includes("확인"))return ackOne(t);
 
-  // 분 + 초 동시 추출 (예: "단팥 1분 30초", "슈크림 45초")
   let minM=t.match(/(\d+)\s*분/);
   let secM=t.match(/(\d+)\s*초/);
   if((minM||secM)&&!t.includes("저장")){
@@ -149,15 +157,15 @@ function run(t){
     let totalSec=mins*60+secs;
     if(totalSec>0){
       let name=t;
-      if(minM)name=name.replace(minM[0],"");
-      if(secM)name=name.replace(secM[0],"");
-      name=name.replace(/뒤에|뒤|타이머|맞춰줘|실행해줘|해줘|하나/g,"").trim()||"작업";
+      if(minM)name=name.replace(minM[0]," ");
+      if(secM)name=name.replace(secM[0]," ");
+      name=name.replace(/(뒤에|뒤|타이머|맞춰줘|실행해줘|해줘|알려줘)/g," ").replace(/\s+/g," ").trim();
       return addT(name,totalSec);
     }
   }
 
   if(t.includes("저장")){
-    let c=t.replace(/저장해줘|저장|기록해줘|기록해/g,"").trim();
+    let c=t.replace(/(저장해줘|저장|기록해줘|기록해)/g,"").trim();
     d.r.unshift(c);save();
     return say(`네, ${c} 내용을 저장하겠습니다.`);
   }
