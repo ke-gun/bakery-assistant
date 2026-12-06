@@ -2,185 +2,132 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>베이커리 통합 음성 비서</title>
+<title>베이커리 비서</title>
 <style>
-body{font-family:sans-serif;margin:0;padding:12px;background:#f4f1ea;padding-bottom:80px}
-.box{background:#fff;padding:12px;border-radius:10px;margin-bottom:10px;box-shadow:0 1px 4px #0001}
-h3{margin:0 0 8px;font-size:15px;color:#5c3a21;display:flex;justify-content:space-between}
-input,textarea{padding:8px;border:1px solid #ccc;border-radius:6px;width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px}
-button{padding:7px 11px;border:0;border-radius:6px;background:#5c3a21;color:#fff;font-weight:bold;font-size:13px}
-.row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee;font-size:13px;gap:6px}
-.ring{background:#ffe0e0;padding:6px;border-radius:6px;border:1px solid #e74c3c}
-.bar{position:fixed;bottom:0;left:0;right:0;background:#222;padding:10px;display:flex;gap:8px}
-#vBtn{flex:1;background:#e67e22;padding:12px;font-size:15px}
+body{font-family:sans-serif;margin:0;padding:10px;background:#f4f1ea;padding-bottom:75px;font-size:13px}
+.box{background:#fff;padding:10px;border-radius:8px;margin-bottom:8px;box-shadow:0 1px 3px #0001}
+h3{margin:0 0 6px;font-size:14px;color:#5c3a21}
+input,textarea{padding:7px;border:1px solid #ccc;border-radius:5px;width:100%;box-sizing:border-box;margin-bottom:5px;font-size:13px}
+button{padding:6px 9px;border:0;border-radius:5px;background:#5c3a21;color:#fff;font-weight:bold;font-size:12px;white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #eee;gap:5px}
+.ring{background:#ffe0e0;padding:5px;border-radius:5px;border:1px solid #e74c3c}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#222;padding:8px;display:flex;gap:6px}
+#vBtn{flex:1;background:#e67e22;padding:11px;font-size:14px}
+.ar{display:flex;gap:5px;margin-bottom:6px}.ar input{margin:0}
 </style>
 </head>
 <body>
-<div class="box" id="log" style="color:#d35400;font-size:13px;font-weight:bold">💬 아래 주황색 버튼을 누르고 말씀하세요. (예: 단팥 10초, 단팥빵 삭제해줘)</div>
-<div class="box"><h3>⏱️ 동시 타이머 (분·초 지원 / 개별 정지)</h3><div id="tList"></div></div>
-<div class="box">
-  <h3>📋 삼성노트/카톡 일괄 붙여넣기</h3>
-  <textarea id="bulkIn" rows="3" placeholder="시간표: 08:00-09:30 | 1차발효 | 온도2도높이기&#10;레시피: 단팥빵 | 앙금40g, 210도 12분"></textarea>
-  <button onclick="addBulk()">한 번에 등록하기</button>
-</div>
-<div class="box">
-  <h3>🌐 구글 시트 실시간 연동 (CSV 주소)</h3>
-  <input id="csvUrl" placeholder="구글시트 웹에 게시(CSV) 링크">
-  <button onclick="syncSheet()">시트 불러오기</button>
-</div>
-<div class="box"><h3>📅 등록된 시간표 & 단축요령</h3><div id="sList"></div></div>
-<div class="box"><h3>📌 등록된 레시피 요점</h3><div id="rList"></div></div>
-<div class="box">
-  <h3>💾 기기 이동 백업/복원</h3>
-  <button onclick="exp()">전체 파일 저장</button>
-  <input type="file" onchange="imp(event)" style="width:auto;margin:0">
-</div>
-<div class="bar">
-  <button id="vBtn" onclick="togV()">🎙️ 음성 명령 시작</button>
-  <button style="background:#e74c3c" onclick="ackAll()">전체확인</button>
-</div>
+<div class="box" id="log" style="color:#d35400;font-weight:bold">💬 아래 주황 버튼을 누르고 말씀하세요.</div>
+<div class="box"><h3>⏱️ 동시 타이머</h3><div id="tList"></div></div>
+<div class="box"><h3>📅 시간표 & 단축요령</h3><div class="ar"><input id="sIn" placeholder="06:00-07:00 | 정상작업 | 단축요령"><button onclick="add1('s')">+추가</button></div><div id="sList"></div></div>
+<div class="box"><h3>📌 레시피 요점</h3><div class="ar"><input id="rIn" placeholder="품목명 | 핵심포인트"><button onclick="add1('r')">+추가</button></div><div id="rList"></div></div>
+<div class="box"><h3>📋 일괄 붙여넣기</h3><textarea id="bulkIn" rows="2" placeholder="여러 줄 한 번에 붙여넣기"></textarea><button onclick="addBulk()">일괄등록</button></div>
+<div class="box"><h3>🌐 구글시트 연동</h3><input id="csvUrl" placeholder="CSV 웹게시 주소"><button onclick="syncSheet()">불러오기</button></div>
+<div class="box"><h3>💾 백업/복원</h3><button onclick="exp()">파일저장</button> <input type="file" onchange="imp(event)" style="width:auto;margin:0"></div>
+<div class="bar"><button id="vBtn" onclick="togV()">🎙️ 음성 명령 시작</button><button style="background:#e74c3c" onclick="ackAll()">전체확인</button></div>
 <script>
-let d=JSON.parse(localStorage.getItem('bk2'))||{url:"",s:["08:00-09:30 | 1차발효 및 분할 | 벤치타임 5분 단축"],r:["단팥빵 | 앙금40g, 210도 12분"]};
-let ts=[],on=0,rec,aInt,lastM=-1,speaking=false,wakeLock=null,koVoice=null;
+let d=JSON.parse(localStorage.getItem('bk2'))||{url:"",s:["06:00-06:30 | 오븐 가동 | 예열 10도 높이기"],r:["단팥빵 | 앙금40g, 210도 12분"]};
+let ts=[],on=0,rec,aInt,lastM=-1,spk=0,wl=null,kv=null,ed={t:null,i:-1};
 csvUrl.value=d.url||"";
 
-function loadVoice(){
-  let vs=speechSynthesis.getVoices().filter(v=>v.lang.includes('ko'));
-  koVoice=vs.find(v=>v.name.includes('Google')||v.name.includes('유나')||v.name.includes('선히')||v.name.includes('Natural'))||vs[0]||null;
-}
-speechSynthesis.onvoiceschanged=loadVoice;loadVoice();
+const lv=()=>{let vs=speechSynthesis.getVoices().filter(v=>v.lang.includes('ko'));kv=vs.find(v=>/Google|유나|선히|Natural/.test(v.name))||vs[0]||null};
+speechSynthesis.onvoiceschanged=lv;lv();
 
-async function setWake(enable){
-  try{
-    if(enable&&'wakeLock'in navigator)wakeLock=await navigator.wakeLock.request('screen');
-    else if(!enable&&wakeLock){await wakeLock.release();wakeLock=null;}
-  }catch(e){}
-}
-
-const save=()=>{localStorage.setItem('bk2',JSON.stringify(d));draw()};
+const sw=async e=>{try{if(e&&'wakeLock'in navigator)wl=await navigator.wakeLock.request('screen');else if(!e&&wl){await wl.release();wl=null}}catch(x){}};
+const save=()=>{d.s.sort((a,b)=>a.localeCompare(b));localStorage.setItem('bk2',JSON.stringify(d));draw()};
 const say=t=>{
-  log.innerText="🤖 "+t;speaking=true;
-  if(rec){try{rec.abort();}catch(e){}}
-  speechSynthesis.cancel();
-  let u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';
-  if(koVoice)u.voice=koVoice;u.rate=1.05;u.pitch=1.05;
-  u.onend=()=>{speaking=false;if(on)setTimeout(startRec,600)};
-  u.onerror=()=>{speaking=false;if(on)setTimeout(startRec,600)};
-  speechSynthesis.speak(u);
+  log.innerText="🤖 "+t;spk=1;if(rec)try{rec.abort()}catch(e){}speechSynthesis.cancel();
+  let u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';if(kv)u.voice=kv;u.rate=1.05;u.pitch=1.05;
+  u.onend=u.onerror=()=>{spk=0;if(on)setTimeout(stRec,600)};speechSynthesis.speak(u);
 };
 
-const fmtTime=sec=>{let m=Math.floor(sec/60),s=sec%60;return(m>0?m+"분 ":"")+(s>0||m===0?s+"초":"")};
-function addT(n,totalSec){
-  let lt=fmtTime(totalSec).trim(),fn=(n||"작업").replace(/\d+\s*(분|초)/g,"").trim()||"작업";
-  ts.push({id:Math.random(),n:fn,labelTime:lt,e:Date.now()+totalSec*1000,r:0});
-  draw();say(`네, ${fn} ${lt} 시작합니다.`);
+function add1(t){let el=t==='s'?sIn:rIn,v=el.value.trim();if(!v)return;t==='s'?d.s.push(v):d.r.unshift(v);el.value="";save()}
+function sEd(t,i){ed={t,i};draw()}
+function svEd(t,i){let v=document.getElementById(`e_${t}_${i}`).value.trim();if(!v)return;d[t][i]=v;ed={t:null,i:-1};save()}
+
+const fmt=s=>{let m=Math.floor(s/60),c=s%60;return(m>0?m+"분 ":"")+(c>0||m===0?c+"초":"")};
+function addT(n,sec){
+  let lt=fmt(sec).trim(),fn=(n||"작업").replace(/\d+\s*(분|초)/g,"").trim()||"작업";
+  ts.push({id:Math.random(),n:fn,lt,e:Date.now()+sec*1000,r:0});draw();say(`네, ${fn} ${lt} 시작합니다.`);
 }
 function ackAll(){ts=ts.filter(t=>!t.r);draw();say("네, 알람을 모두 껐습니다.")}
 function ackOne(t){
-  let k=t.replace(/확인완료|확인|알람|알림|꺼줘|꺼|완료/g,"").trim();
-  if(!k)return ackAll();
+  let k=t.replace(/확인완료|확인|알람|알림|꺼줘|꺼|완료/g,"").trim();if(!k)return ackAll();
   let b=ts.length;ts=ts.filter(x=>!(x.r&&(x.n.includes(k)||k.includes(x.n))));draw();
   say(ts.length<b?`네, ${k} 알람을 껐습니다.`:`${k} 이름의 울리는 알람이 없습니다.`);
 }
 function addBulk(){
-  let lines=bulkIn.value.split('\n').map(x=>x.trim()).filter(Boolean);if(!lines.length)return;
-  lines.forEach(l=>{if(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l))d.s.push(l);else d.r.unshift(l)});
-  bulkIn.value="";save();alert(lines.length+"건 일괄 등록 완료!");
+  let ls=bulkIn.value.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return;
+  ls.forEach(l=>/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l)?d.s.push(l):d.r.unshift(l));
+  bulkIn.value="";save();alert(ls.length+"건 등록 완료!");
 }
 async function syncSheet(){
-  let u=csvUrl.value.trim();if(!u)return alert("구글 시트 CSV 주소를 입력하세요");
-  d.url=u;save();
+  let u=csvUrl.value.trim();if(!u)return alert("CSV 주소를 입력하세요");d.url=u;save();
   try{
-    let txt=await(await fetch(u)).text();
-    let lines=txt.split('\n').map(r=>r.split(',').map(c=>c.replace(/^"|"$/g,'').trim()).filter(Boolean).join(' | ')).filter(Boolean);
-    d.s=[];d.r=[];lines.forEach(l=>{if(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l))d.s.push(l);else d.r.push(l)});
-    save();say("네, 구글 시트 내용을 불러왔습니다.");
-  }catch(e){alert("시트 주소를 확인하세요")}
+    let ls=(await(await fetch(u)).text()).split('\n').map(r=>r.split(',').map(c=>c.replace(/^"|"$/g,'').trim()).filter(Boolean).join(' | ')).filter(Boolean);
+    d.s=[];d.r=[];ls.forEach(l=>/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l)?d.s.push(l):d.r.push(l));save();say("시트를 불러왔습니다.");
+  }catch(e){alert("주소를 확인하세요")}
 }
-function exp(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)]));a.download='bakery_backup.json';a.click()}
+function exp(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)]));a.download='bakery.json';a.click()}
 function imp(e){let f=new FileReader();f.onload=x=>{d=JSON.parse(x.target.result);csvUrl.value=d.url||"";save();alert("복원 완료")};f.readAsText(e.target.files[0])}
 function chk(){
-  let now=new Date().toTimeString().slice(0,5);
-  let f=d.s.find(x=>{let p=x.split('|')[0].trim().split('-');return now>=p[0].padStart(5,'0')&&now<=p[1].padStart(5,'0')});
-  say(f?`현재 ${now} 기준, 정상 작업은 ${f.split('|')[1]} 입니다. 늦어졌다면 ${f.split('|')[2]||"작업 속도를 조금 높여주세요."}`:`현재 ${now}에는 등록된 표준 공정이 없습니다.`);
+  let now=new Date().toTimeString().slice(0,5),f=d.s.find(x=>{let p=x.split('|')[0].trim().split('-');return now>=p[0].padStart(5,'0')&&now<=p[1].padStart(5,'0')});
+  say(f?`현재 ${now}, 정상 작업은 ${f.split('|')[1]} 입니다. 늦었다면 ${f.split('|')[2]||"속도를 높여주세요."}`:`현재 ${now} 등록된 공정이 없습니다.`);
 }
-const fixKorNum=s=>s.replace(/일분/g,'1분').replace(/이분/g,'2분').replace(/삼분/g,'3분').replace(/사분/g,'4분').replace(/오분/g,'5분').replace(/육분/g,'6분').replace(/칠분/g,'7분').replace(/팔분/g,'8분').replace(/구분/g,'9분').replace(/십분/g,'10분').replace(/십초/g,'10초').replace(/이십초/g,'20초').replace(/삼십초/g,'30초').replace(/사십초/g,'40초').replace(/오십초/g,'50초');
+const fix=s=>s.replace(/일분/g,'1분').replace(/이분/g,'2분').replace(/삼분/g,'3분').replace(/사분/g,'4분').replace(/오분/g,'5분').replace(/육분/g,'6분').replace(/칠분/g,'7분').replace(/팔분/g,'8분').replace(/구분/g,'9분').replace(/십분/g,'10분').replace(/십초/g,'10초').replace(/이십초/g,'20초').replace(/삼십초/g,'30초').replace(/사십초/g,'40초').replace(/오십초/g,'50초');
 
-function run(rawText){
-  if(speaking)return;
-  let t=fixKorNum(rawText.trim());log.innerText="🎤 인식됨: "+t;
-  if(t.includes("확인")||t.includes("알람 꺼")||t.includes("알람꺼"))return ackOne(t);
-
-  if(t.includes("삭제")||t.includes("지워")||t.includes("취소")){
-    if(t.includes("방금")||t.includes("마지막")){
-      if(d.r.length>0){let rm=d.r.shift();save();return say(`네, 방금 저장한 ${rm.split('|')[0]} 항목을 삭제했습니다.`);}
-      return say("삭제할 메모가 없습니다.");
-    }
-    let k=t.replace(/(삭제해줘|삭제해|삭제|지워줘|지워|취소해줘|취소|메모|레시피|타이머)/g,"").trim();
-    if(!k)return say("어떤 항목을 지울지 이름을 함께 말씀해 주세요.");
-    let tb=ts.length;ts=ts.filter(x=>!(x.n.includes(k)||k.includes(x.n)));
-    if(ts.length<tb){draw();return say(`네, ${k} 타이머를 취소했습니다.`);}
-    let rb=d.r.length;d.r=d.r.filter(x=>!(x.includes(k)||k.includes(x.split('|')[0].trim())));
-    if(d.r.length<rb){save();return say(`네, ${k} 메모를 삭제했습니다.`);}
-    return say(`${k} 이름의 메모나 타이머를 찾지 못했습니다.`);
+function run(raw){
+  if(spk)return;let t=fix(raw.trim());log.innerText="🎤 "+t;
+  if(/확인|알람\s*꺼/.test(t))return ackOne(t);
+  if(/삭제|지워|취소/.test(t)){
+    if(/방금|마지막/.test(t)){if(d.r.length){let rm=d.r.shift();save();return say(`방금 저장한 ${rm.split('|')[0]} 삭제했습니다.`)}return say("삭제할 메모가 없습니다.")}
+    let k=t.replace(/삭제해줘|삭제해|삭제|지워줘|지워|취소해줘|취소|메모|레시피|타이머/g,"").trim();
+    if(!k)return say("지울 이름을 함께 말씀해 주세요.");
+    let tb=ts.length;ts=ts.filter(x=>!(x.n.includes(k)||k.includes(x.n)));if(ts.length<tb){draw();return say(`네, ${k} 타이머를 취소했습니다.`)}
+    let rb=d.r.length;d.r=d.r.filter(x=>!(x.includes(k)||k.includes(x.split('|')[0].trim())));if(d.r.length<rb){save();return say(`네, ${k} 메모를 삭제했습니다.`)}
+    return say(`${k} 항목을 찾지 못했습니다.`);
   }
-
-  let minM=t.match(/(\d+)\s*분/),secM=t.match(/(\d+)\s*초/);
-  if((minM||secM)&&!t.includes("저장")&&!t.includes("완료")){
-    let totalSec=(minM?parseInt(minM[1],10):0)*60+(secM?parseInt(secM[1],10):0);
-    if(totalSec>0){
-      let name=t;if(minM)name=name.replace(minM[0]," ");if(secM)name=name.replace(secM[0]," ");
-      name=name.replace(/(뒤에|뒤|타이머|맞춰줘|실행해줘|시작해줘|시작|해줘|알려줘)/g," ").replace(/\s+/g," ").trim();
-      return addT(name,totalSec);
-    }
+  let mM=t.match(/(\d+)\s*분/),sM=t.match(/(\d+)\s*초/);
+  if((mM||sM)&&!/저장|완료/.test(t)){
+    let sec=(mM?+mM[1]:0)*60+(sM?+sM[1]:0);
+    if(sec>0){let n=t.replace(mM?.[0]||""," ").replace(sM?.[0]||""," ").replace(/뒤에|뒤|타이머|맞춰줘|실행해줘|시작해줘|시작|해줘|알려줘/g," ").replace(/\s+/g," ").trim();return addT(n,sec)}
   }
-  if(t.includes("저장")){
-    let c=t.replace(/(저장해줘|저장|기록해줘|기록해)/g,"").trim();d.r.unshift(c);save();
-    return say(`네, ${c} 내용을 저장했습니다.`);
-  }
-  if(t.includes("뭐")||t.includes("정상")||t.includes("늦")||t.includes("진도"))return chk();
-  let r=d.r.find(x=>t.includes(x.split('|')[0].trim()));
-  if(r)say(`네, 안내해 드릴게요. ${r}`);
+  if(t.includes("저장")){let c=t.replace(/저장해줘|저장|기록해줘|기록해/g,"").trim();d.r.unshift(c);save();return say(`네, ${c} 저장했습니다.`)}
+  if(/뭐|정상|늦|진도/.test(t))return chk();
+  let r=d.r.find(x=>t.includes(x.split('|')[0].trim()));if(r)say(`네, 안내해 드릴게요. ${r}`);
 }
 
-function startRec(){if(on&&!speaking)try{rec.start()}catch(e){}}
+const stRec=()=>{if(on&&!spk)try{rec.start()}catch(e){}};
 function togV(){
-  let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){log.innerText="❌ 이 브라우저는 음성 인식을 지원하지 않습니다.";return;}
-  if(on){
-    on=0;setWake(false);try{rec.abort()}catch(e){}
-    vBtn.style.background="#e67e22";vBtn.innerText="🎙️ 음성 명령 시작";log.innerText="⏸️ 음성 인식이 중지되었습니다.";return;
-  }
+  let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return alert("크롬을 사용하세요");
+  if(on){on=0;sw(0);try{rec.abort()}catch(e){}vBtn.style.background="#e67e22";vBtn.innerText="🎙️ 음성 명령 시작";log.innerText="⏸️ 중지됨";return}
   rec=new SR();rec.lang='ko-KR';rec.continuous=true;rec.interimResults=false;
-  rec.onstart=()=>{if(!speaking)log.innerText="👂 계속 듣고 있습니다! 바로 말씀하세요."};
+  rec.onstart=()=>{if(!spk)log.innerText="👂 듣고 있습니다! 말씀하세요."};
   rec.onresult=e=>{let i=e.results.length-1;if(e.results[i].isFinal)run(e.results[i][0].transcript)};
-  rec.onerror=e=>{if(e.error!=='aborted'&&e.error!=='no-speech')log.innerText="⚠️ 음성 오류("+e.error+")"};
-  rec.onend=()=>{if(on&&!speaking)setTimeout(startRec,400)};
-  on=1;setWake(true);vBtn.style.background="#e74c3c";vBtn.innerText="🔴 듣는 중... (누르면 중지)";
-  say("네, 시작합니다. 편하게 말씀하세요.");
+  rec.onend=()=>{if(on&&!spk)setTimeout(stRec,400)};
+  on=1;sw(1);vBtn.style.background="#e74c3c";vBtn.innerText="🔴 듣는 중... (누르면 중지)";say("네, 시작합니다.");
+}
+
+function rListFn(t,el){
+  el.innerHTML=d[t].map((x,i)=>ed.t===t&&ed.i===i
+    ?`<div class="row"><input id="e_${t}_${i}" value="${x.replace(/"/g,'&quot;')}" style="margin:0"><button onclick="svEd('${t}',${i})">저장</button><button style="background:#7f8c8d" onclick="ed={t:null,i:-1};draw()">취소</button></div>`
+    :`<div class="row"><span>${x}</span><div style="display:flex;gap:3px;flex-shrink:0"><button style="background:#2980b9" onclick="sEd('${t}',${i})">수정</button><button style="background:#7f8c8d" onclick="d.${t}.splice(${i},1);save()">X</button></div></div>`
+  ).join('')||"없음";
 }
 
 function draw(){
-  tList.innerHTML=ts.map(t=>{
-    let s=Math.max(0,Math.ceil((t.e-Date.now())/1000));
-    return `<div class="row ${t.r?'ring':''}"><b>${t.n} (${t.labelTime})</b><span>${t.r?'🔔울리는중!':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')} <button onclick="ts=ts.filter(x=>x.id!=${t.id});draw()">확인</button></span></div>`;
-  }).join('')||"진행 중인 타이머 없음";
-  sList.innerHTML=d.s.map((x,i)=>`<div class="row"><span>${x}</span><button onclick="d.s.splice(${i},1);save()">X</button></div>`).join('')||"없음";
-  rList.innerHTML=d.r.map((x,i)=>`<div class="row"><span>${x}</span><button onclick="d.r.splice(${i},1);save()">X</button></div>`).join('')||"없음";
+  tList.innerHTML=ts.map(t=>{let s=Math.max(0,Math.ceil((t.e-Date.now())/1000));return`<div class="row ${t.r?'ring':''}"><b>${t.n} (${t.lt})</b><span>${t.r?'🔔울림!':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')} <button onclick="ts=ts.filter(x=>x.id!=${t.id});draw()">확인</button></span></div>`}).join('')||"없음";
+  rListFn('s',sList);rListFn('r',rList);
 }
 
 setInterval(()=>{
-  let ring=0,now=new Date();
-  ts.forEach(t=>{if(!t.r&&Date.now()>=t.e){t.r=1;ring=1}});
-  if(ring&&!aInt)aInt=setInterval(()=>{
-    let r=ts.filter(t=>t.r);if(!r.length){clearInterval(aInt);aInt=0;return}
-    say(r.map(x=>`${x.n} 알람!`).join(' '));
-  },4000);
+  let ring=0,now=new Date();ts.forEach(t=>{if(!t.r&&Date.now()>=t.e){t.r=1;ring=1}});
+  if(ring&&!aInt)aInt=setInterval(()=>{let r=ts.filter(t=>t.r);if(!r.length){clearInterval(aInt);aInt=0;return}say(r.map(x=>`${x.n} 알람!`).join(' '))},4000);
   if((now.getMinutes()===0||now.getMinutes()===30)&&now.getMinutes()!==lastM){lastM=now.getMinutes();chk()}
   draw();
 },1000);
 
-if(d.url)syncSheet();else save();
+d.url?syncSheet():save();
 </script>
 </body>
 </html>
