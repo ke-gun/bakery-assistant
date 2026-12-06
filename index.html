@@ -16,9 +16,9 @@ button{padding:7px 11px;border:0;border-radius:6px;background:#5c3a21;color:#fff
 </style>
 </head>
 <body>
-<div class="box" id="log" style="color:#d35400;font-size:13px;font-weight:bold">💬 아래 주황색 버튼을 누르고 말씀하세요.</div>
+<div class="box" id="log" style="color:#d35400;font-size:13px;font-weight:bold">💬 아래 주황색 버튼을 누르고 말씀하세요. (예: 단팥 30초, 슈크림 1분 20초)</div>
 
-<div class="box"><h3>⏱️ 동시 타이머 (품목별 개별 정지)</h3><div id="tList"></div></div>
+<div class="box"><h3>⏱️ 동시 타이머 (분·초 지원 / 개별 정지)</h3><div id="tList"></div></div>
 
 <div class="box">
   <h3>📋 삼성노트/카톡 일괄 붙여넣기</h3>
@@ -48,8 +48,24 @@ button{padding:7px 11px;border:0;border-radius:6px;background:#5c3a21;color:#fff
 
 <script>
 let d=JSON.parse(localStorage.getItem('bk2'))||{url:"",s:["08:00-09:30 | 1차발효 및 분할 | 벤치타임 5분 단축"],r:["단팥빵 | 앙금40g, 210도 12분"]};
-let ts=[],on=0,rec,aInt,lastM=-1,speaking=false;
+let ts=[],on=0,rec,aInt,lastM=-1,speaking=false,wakeLock=null,koVoice=null;
 csvUrl.value=d.url||"";
+
+// 가장 부드러운 한국어 음성 찾기
+function loadVoice(){
+  let vs=speechSynthesis.getVoices().filter(v=>v.lang.includes('ko'));
+  koVoice=vs.find(v=>v.name.includes('Google')||v.name.includes('유나')||v.name.includes('선히')||v.name.includes('Natural'))||vs[0]||null;
+}
+speechSynthesis.onvoiceschanged=loadVoice;
+loadVoice();
+
+// 화면 꺼짐 방지 제어
+async function setWake(enable){
+  try{
+    if(enable && 'wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen');
+    else if(!enable && wakeLock){await wakeLock.release();wakeLock=null;}
+  }catch(e){}
+}
 
 const save=()=>{localStorage.setItem('bk2',JSON.stringify(d));draw()};
 const say=t=>{
@@ -57,21 +73,39 @@ const say=t=>{
   speechSynthesis.cancel();
   speaking=true;
   let u=new SpeechSynthesisUtterance(t);
-  u.lang='ko-KR';u.rate=1.1;
-  u.onend=()=>{speaking=false;if(on)setTimeout(startRec,300)};
+  u.lang='ko-KR';
+  if(koVoice)u.voice=koVoice;
+  u.rate=1.02;
+  u.pitch=1.05;
+  u.onend=()=>{speaking=false;if(on)setTimeout(startRec,350)};
   u.onerror=()=>{speaking=false};
   speechSynthesis.speak(u);
 };
 
-function addT(n,m){ts.push({id:Math.random(),n,m,e:Date.now()+m*60000,r:0});draw();say(n+" "+m+"분 시작")}
-function ackAll(){ts=ts.filter(t=>!t.r);draw();say("울리는 알람 전체 확인완료")}
+function fmtTime(sec){
+  let m=Math.floor(sec/60),s=sec%60;
+  return (m>0?m+"분 ":"")+(s>0||m===0?s+"초":"");
+}
+
+function addT(n,totalSec){
+  let labelTime=fmtTime(totalSec).trim();
+  ts.push({id:Math.random(),n,labelTime,e:Date.now()+totalSec*1000,r:0});
+  draw();
+  say(`네, ${n} ${labelTime} 타이머를 실행하겠습니다.`);
+}
+
+function ackAll(){
+  ts=ts.filter(t=>!t.r);draw();
+  say("네, 울리는 알람을 모두 확인 처리했습니다.");
+}
+
 function ackOne(t){
   let k=t.replace(/확인완료|확인|알람|알림|꺼줘|꺼|완료/g,"").trim();
   if(!k)return ackAll();
   let b=ts.length;
   ts=ts.filter(x=>!(x.r&&(x.n.includes(k)||k.includes(x.n))));
   draw();
-  say(ts.length<b?k+" 알람 확인완료":k+" 이름의 울리는 알람이 없습니다");
+  say(ts.length<b?`네, ${k} 알람을 확인 처리했습니다.`:`${k} 이름의 울리는 알람이 없습니다.`);
 }
 
 function addBulk(){
@@ -89,7 +123,7 @@ async function syncSheet(){
     let lines=txt.split('\n').map(r=>r.split(',').map(c=>c.replace(/^"|"$/g,'').trim()).filter(Boolean).join(' | ')).filter(Boolean);
     d.s=[];d.r=[];
     lines.forEach(l=>{if(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l))d.s.push(l);else d.r.push(l)});
-    save();say("구글 시트 동기화 완료");
+    save();say("네, 구글 시트 내용을 불러왔습니다.");
   }catch(e){alert("시트 주소를 확인하세요")}
 }
 
@@ -99,18 +133,37 @@ function imp(e){let f=new FileReader();f.onload=x=>{d=JSON.parse(x.target.result
 function chk(){
   let now=new Date().toTimeString().slice(0,5);
   let f=d.s.find(x=>{let p=x.split('|')[0].trim().split('-');return now>=p[0].padStart(5,'0')&&now<=p[1].padStart(5,'0')});
-  say(f?"현재 "+now+", 정상 작업은 "+f.split('|')[1]+". 늦었으면 "+(f.split('|')[2]||"속도를 높이세요"):"현재 "+now+" 등록된 표준 공정이 없습니다");
+  say(f?`현재 ${now} 기준, 정상 작업은 ${f.split('|')[1]} 입니다. 늦어졌다면 ${f.split('|')[2]||"작업 속도를 조금 높여주세요."}`:`현재 ${now}에는 등록된 표준 공정이 없습니다.`);
 }
 
 function run(t){
   log.innerText="🎤 인식됨: "+t;
   if(t.includes("확인"))return ackOne(t);
-  let m=t.match(/(\d+)\s*분/);
-  if(m&&!t.includes("저장"))return addT(t.replace(m[0],"").replace(/뒤|타이머|해줘|하나/g,"").trim()||"작업",+m[1]);
-  if(t.includes("저장")){let c=t.replace(/저장해줘|저장|기록해/g,"").trim();d.r.unshift(c);save();return say(c+" 저장했습니다")}
+
+  // 분 + 초 동시 추출 (예: "단팥 1분 30초", "슈크림 45초")
+  let minM=t.match(/(\d+)\s*분/);
+  let secM=t.match(/(\d+)\s*초/);
+  if((minM||secM)&&!t.includes("저장")){
+    let mins=minM?parseInt(minM[1],10):0;
+    let secs=secM?parseInt(secM[1],10):0;
+    let totalSec=mins*60+secs;
+    if(totalSec>0){
+      let name=t;
+      if(minM)name=name.replace(minM[0],"");
+      if(secM)name=name.replace(secM[0],"");
+      name=name.replace(/뒤에|뒤|타이머|맞춰줘|실행해줘|해줘|하나/g,"").trim()||"작업";
+      return addT(name,totalSec);
+    }
+  }
+
+  if(t.includes("저장")){
+    let c=t.replace(/저장해줘|저장|기록해줘|기록해/g,"").trim();
+    d.r.unshift(c);save();
+    return say(`네, ${c} 내용을 저장하겠습니다.`);
+  }
   if(t.includes("뭐")||t.includes("정상")||t.includes("늦")||t.includes("진도"))return chk();
   let r=d.r.find(x=>t.includes(x.split('|')[0].trim()));
-  say(r?r:"이해하지 못했습니다");
+  say(r?`네, 안내해 드릴게요. ${r}`:"죄송해요, 명령을 잘 이해하지 못했습니다.");
 }
 
 function startRec(){
@@ -122,7 +175,7 @@ function togV(){
   let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){log.innerText="❌ 이 브라우저는 음성 인식을 지원하지 않습니다.";return;}
   if(on){
-    on=0;try{rec.stop()}catch(e){}
+    on=0;setWake(false);try{rec.stop()}catch(e){}
     vBtn.style.background="#e67e22";
     vBtn.innerText="🎙️ 음성 명령 시작";
     log.innerText="⏸️ 음성 인식이 중지되었습니다.";
@@ -131,20 +184,20 @@ function togV(){
   rec=new SR();
   rec.lang='ko-KR';
   rec.interimResults=false;
-  rec.onstart=()=>{log.innerText="👂 지금 말씀하세요! (예: 단팥 10분)"};
+  rec.onstart=()=>{log.innerText="👂 지금 말씀하세요! (예: 단팥 30초)"};
   rec.onresult=e=>{run(e.results[0][0].transcript)};
-  rec.onerror=e=>{log.innerText="⚠️ 음성 오류("+e.error+"): 마이크 권한이나 인터넷 연결을 확인하세요."};
+  rec.onerror=e=>{log.innerText="⚠️ 음성 오류("+e.error+"): 마이크 권한을 확인해 주세요."};
   rec.onend=()=>{if(on&&!speaking)setTimeout(startRec,350)};
-  on=1;
+  on=1;setWake(true);
   vBtn.style.background="#e74c3c";
   vBtn.innerText="🔴 듣는 중... (누르면 중지)";
-  startRec();
+  say("네, 음성 비서를 시작하겠습니다. 말씀해 주세요.");
 }
 
 function draw(){
   tList.innerHTML=ts.map(t=>{
     let s=Math.max(0,Math.ceil((t.e-Date.now())/1000));
-    return `<div class="row ${t.r?'ring':''}"><b>${t.n} (${t.m}분)</b><span>${t.r?'🔔울리는중!':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')} <button onclick="ts=ts.filter(x=>x.id!=${t.id});draw()">확인</button></span></div>`;
+    return `<div class="row ${t.r?'ring':''}"><b>${t.n} (${t.labelTime})</b><span>${t.r?'🔔울리는중!':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')} <button onclick="ts=ts.filter(x=>x.id!=${t.id});draw()">확인</button></span></div>`;
   }).join('')||"진행 중인 타이머 없음";
   sList.innerHTML=d.s.map((x,i)=>`<div class="row"><span>${x}</span><button onclick="d.s.splice(${i},1);save()">X</button></div>`).join('')||"없음";
   rList.innerHTML=d.r.map((x,i)=>`<div class="row"><span>${x}</span><button onclick="d.r.splice(${i},1);save()">X</button></div>`).join('')||"없음";
@@ -156,9 +209,9 @@ setInterval(()=>{
   if(ring&&!aInt)aInt=setInterval(()=>{
     let r=ts.filter(t=>t.r);
     if(!r.length){clearInterval(aInt);aInt=0;return}
-    let msg=r.map(x=>`${x.n} ${x.m}분!`).join(' ');
-    say(msg+" "+msg);
-  },4500);
+    let msg=r.map(x=>`${x.n} ${x.labelTime} 완료되었어요!`).join(' ');
+    say(msg);
+  },4800);
   if((now.getMinutes()===0||now.getMinutes()===30)&&now.getMinutes()!==lastM){lastM=now.getMinutes();chk()}
   draw();
 },1000);
