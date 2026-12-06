@@ -16,144 +16,151 @@ button{padding:7px 11px;border:0;border-radius:6px;background:#5c3a21;color:#fff
 </style>
 </head>
 <body>
-<div class="box" id="log" style="color:#d35400;font-size:13px">💬 예시: "단팥 10분", "단팥 확인", "지금 뭐 해야 해?", "단팥빵 포인트 알려줘"</div>
+<div class="box" id="log" style="color:#d35400;font-size:13px;font-weight:bold">💬 아래 주황색 버튼을 누르고 말씀하세요.</div>
 
 <div class="box"><h3>⏱️ 동시 타이머 (품목별 개별 정지)</h3><div id="tList"></div></div>
 
 <div class="box">
-<h3>📋 삼성노트/카톡 일괄 붙여넣기</h3>
-<textarea id="bulkIn" rows="3" placeholder="여러 줄을 한 번에 붙여넣으세요. 시간표 예: 08:00-09:30 | 1차발효 | 온도2도높이기 레시피 예: 단팥빵 | 앙금40g, 210도 12분"></textarea>
-<button onclick="addBulk()">한 번에 등록하기</button>
+  <h3>📋 삼성노트/카톡 일괄 붙여넣기</h3>
+  <textarea id="bulkIn" rows="3" placeholder="시간표: 08:00-09:30 | 1차발효 | 온도2도높이기&#10;레시피: 단팥빵 | 앙금40g, 210도 12분"></textarea>
+  <button onclick="addBulk()">한 번에 등록하기</button>
 </div>
 
 <div class="box">
-<h3>🌐 구글 시트 실시간 연동 (CSV 웹게시 주소)</h3>
-<input id="csvUrl" placeholder="구글시트 웹에 게시(CSV) 링크 붙여넣기">
-<button onclick="syncSheet()">시트 불러오기</button>
+  <h3>🌐 구글 시트 실시간 연동 (CSV 주소)</h3>
+  <input id="csvUrl" placeholder="구글시트 웹에 게시(CSV) 링크">
+  <button onclick="syncSheet()">시트 불러오기</button>
 </div>
 
 <div class="box"><h3>📅 등록된 시간표 & 단축요령</h3><div id="sList"></div></div>
 <div class="box"><h3>📌 등록된 레시피 요점</h3><div id="rList"></div></div>
 
 <div class="box">
-<h3>💾 기기 이동 백업/복원</h3>
-<button onclick="exp()">전체 파일 저장</button>
-<input type="file" onchange="imp(event)" style="width:auto;margin:0">
+  <h3>💾 기기 이동 백업/복원</h3>
+  <button onclick="exp()">전체 파일 저장</button>
+  <input type="file" onchange="imp(event)" style="width:auto;margin:0">
 </div>
 
 <div class="bar">
-<button id="vBtn" onclick="togV()">🎙️ 음성 명령 시작</button>
-<button style="background:#e74c3c" onclick="ackAll()">전체확인</button>
+  <button id="vBtn" onclick="togV()">🎙️ 음성 명령 시작</button>
+  <button style="background:#e74c3c" onclick="ackAll()">전체확인</button>
 </div>
 
 <script>
-let d=JSON.parse(localStorage.getItem('bk2'))||{
-url:"",
-s:["08:00-09:30 | 1차발효 및 분할 | 벤치타임 5분 단축"],
-r:["단팥빵 | 앙금40g, 210도 12분"]
-};
-let ts=[],on=0,rec,aInt,lastM=-1;
+let d=JSON.parse(localStorage.getItem('bk2'))||{url:"",s:["08:00-09:30 | 1차발효 및 분할 | 벤치타임 5분 단축"],r:["단팥빵 | 앙금40g, 210도 12분"]};
+let ts=[],on=0,rec,aInt,lastM=-1,speaking=false;
 csvUrl.value=d.url||"";
 
 const save=()=>{localStorage.setItem('bk2',JSON.stringify(d));draw()};
-const say=t=>{log.innerText="🤖 "+t;speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=1.1;speechSynthesis.speak(u)};
+const say=t=>{
+  log.innerText="🤖 "+t;
+  speechSynthesis.cancel();
+  speaking=true;
+  let u=new SpeechSynthesisUtterance(t);
+  u.lang='ko-KR';u.rate=1.1;
+  u.onend=()=>{speaking=false;if(on)setTimeout(startRec,300)};
+  u.onerror=()=>{speaking=false};
+  speechSynthesis.speak(u);
+};
 
-// 타이머 & 품목별 개별 알람
 function addT(n,m){ts.push({id:Math.random(),n,m,e:Date.now()+m*60000,r:0});draw();say(n+" "+m+"분 시작")}
 function ackAll(){ts=ts.filter(t=>!t.r);draw();say("울리는 알람 전체 확인완료")}
 function ackOne(t){
-let k=t.replace(/확인완료|확인|알람|알림|꺼줘|꺼|완료/g,"").trim();
-if(!k)return ackAll();
-let b=ts.length;
-ts=ts.filter(x=>!(x.r&&(x.n.includes(k)||k.includes(x.n))));
-draw();
-say(ts.length<b?k+" 알람 확인완료":k+" 이름의 울리는 알람이 없습니다");
+  let k=t.replace(/확인완료|확인|알람|알림|꺼줘|꺼|완료/g,"").trim();
+  if(!k)return ackAll();
+  let b=ts.length;
+  ts=ts.filter(x=>!(x.r&&(x.n.includes(k)||k.includes(x.n))));
+  draw();
+  say(ts.length<b?k+" 알람 확인완료":k+" 이름의 울리는 알람이 없습니다");
 }
 
-// 일괄 붙여넣기 처리 (시간표 자동 구분)
 function addBulk(){
-let lines=bulkIn.value.split('\n').map(x=>x.trim()).filter(Boolean);
-if(!lines.length)return;
-lines.forEach(line=>{
-if(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(line)) d.s.push(line);
-else d.r.unshift(line);
-});
-bulkIn.value="";save();alert(lines.length+"건 일괄 등록 완료!");
+  let lines=bulkIn.value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!lines.length)return;
+  lines.forEach(l=>{if(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l))d.s.push(l);else d.r.unshift(l)});
+  bulkIn.value="";save();alert(lines.length+"건 일괄 등록 완료!");
 }
 
-// 구글 시트 CSV 연동
 async function syncSheet(){
-let u=csvUrl.value.trim();if(!u)return alert("구글 시트 CSV 주소를 입력하세요");
-d.url=u;save();
-try{
-let res=await fetch(u);let txt=await res.text();
-let lines=txt.split('\n').map(r=>r.split(',').map(c=>c.replace(/^"|"$`/g,'').trim()).filter(Boolean).join(' | ')).filter(Boolean);
-d.s=[];d.r=[];
-lines.forEach(l=>{if(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l))d.s.push(l);else d.r.push(l)});
-save();say("구글 시트 동기화 완료");
-}catch(e){alert("시트 주소를 확인하세요 (파일 -> 공유 -> 웹에 게시 -> CSV 선택)")}
+  let u=csvUrl.value.trim();if(!u)return alert("구글 시트 CSV 주소를 입력하세요");
+  d.url=u;save();
+  try{
+    let res=await fetch(u);let txt=await res.text();
+    let lines=txt.split('\n').map(r=>r.split(',').map(c=>c.replace(/^"|"$/g,'').trim()).filter(Boolean).join(' | ')).filter(Boolean);
+    d.s=[];d.r=[];
+    lines.forEach(l=>{if(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(l))d.s.push(l);else d.r.push(l)});
+    save();say("구글 시트 동기화 완료");
+  }catch(e){alert("시트 주소를 확인하세요")}
 }
 
-// 기기 이동 백업
 function exp(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)]));a.download='bakery_backup.json';a.click()}
 function imp(e){let f=new FileReader();f.onload=x=>{d=JSON.parse(x.target.result);csvUrl.value=d.url||"";save();alert("복원 완료")};f.readAsText(e.target.files[0])}
 
-// 현재 시간대 공정 체크
 function chk(){
-let now=new Date().toTimeString().slice(0,5);
-let f=d.s.find(x=>{let p=x.split('|')[0].trim().split('-');return now>=p[0].padStart(5,'0')&&now<=p[1].padStart(5,'0')});
-say(f?"현재 "+now+", 정상 작업은 "+f.split('|')[1]+". 늦었으면 "+(f.split('|')[2]||"속도를 높이세요"):"현재 "+now+" 등록된 표준 공정이 없습니다");
+  let now=new Date().toTimeString().slice(0,5);
+  let f=d.s.find(x=>{let p=x.split('|')[0].trim().split('-');return now>=p[0].padStart(5,'0')&&now<=p[1].padStart(5,'0')});
+  say(f?"현재 "+now+", 정상 작업은 "+f.split('|')[1]+". 늦었으면 "+(f.split('|')[2]||"속도를 높이세요"):"현재 "+now+" 등록된 표준 공정이 없습니다");
 }
 
-// 음성 명령 해석
 function run(t){
-log.innerText="🎤 "+t;
-if(t.includes("확인"))return ackOne(t);
-let m=t.match(/(\d+)\s*분/);
-if(m&&!t.includes("저장"))return addT(t.replace(m[0],"").replace(/뒤|타이머|해줘|하나/g,"").trim()||"작업",+m[1]);
-if(t.includes("저장")){let c=t.replace(/저장해줘|저장|기록해/g,"").trim();d.r.unshift(c);save();return say(c+" 저장했습니다")}
-if(t.includes("뭐")||t.includes("정상")||t.includes("늦")||t.includes("진도"))return chk();
-let r=d.r.find(x=>t.includes(x.split('|')[0].trim()));
-say(r?r:"이해하지 못했습니다");
+  log.innerText="🎤 인식됨: "+t;
+  if(t.includes("확인"))return ackOne(t);
+  let m=t.match(/(\d+)\s*분/);
+  if(m&&!t.includes("저장"))return addT(t.replace(m[0],"").replace(/뒤|타이머|해줘|하나/g,"").trim()||"작업",+m[1]);
+  if(t.includes("저장")){let c=t.replace(/저장해줘|저장|기록해/g,"").trim();d.r.unshift(c);save();return say(c+" 저장했습니다")}
+  if(t.includes("뭐")||t.includes("정상")||t.includes("늦")||t.includes("진도"))return chk();
+  let r=d.r.find(x=>t.includes(x.split('|')[0].trim()));
+  say(r?r:"이해하지 못했습니다");
 }
 
-// 음성 인식 켜기/끄기
+function startRec(){
+  if(!on||speaking)return;
+  try{rec.start()}catch(e){}
+}
+
 function togV(){
-let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR)return alert("크롬이나 삼성인터넷 브라우저를 사용해 주세요");
-if(on){on=0;rec.stop();vBtn.innerText="🎙️ 음성 명령 시작";return}
-rec=new SR();rec.lang='ko-KR';rec.onresult=e=>run(e.results[0][0].transcript);
-rec.onend=()=>{if(on)try{rec.start()}catch(e){}};
-on=1;rec.start();vBtn.innerText="🔴 듣는 중... (누르면 중지)";say("듣고 있습니다");
+  let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){log.innerText="❌ 이 브라우저는 음성 인식을 지원하지 않습니다.";return;}
+  if(on){
+    on=0;try{rec.stop()}catch(e){}
+    vBtn.style.background="#e67e22";
+    vBtn.innerText="🎙️ 음성 명령 시작";
+    log.innerText="⏸️ 음성 인식이 중지되었습니다.";
+    return;
+  }
+  rec=new SR();
+  rec.lang='ko-KR';
+  rec.interimResults=false;
+  rec.onstart=()=>{log.innerText="👂 지금 말씀하세요! (예: 단팥 10분)"};
+  rec.onresult=e=>{run(e.results[0][0].transcript)};
+  rec.onerror=e=>{log.innerText="⚠️ 음성 오류("+e.error+"): 마이크 권한이나 인터넷 연결을 확인하세요."};
+  rec.onend=()=>{if(on&&!speaking)setTimeout(startRec,350)};
+  on=1;
+  vBtn.style.background="#e74c3c";
+  vBtn.innerText="🔴 듣는 중... (누르면 중지)";
+  startRec();
 }
 
-// 화면 갱신
 function draw(){
-tList.innerHTML=ts.map(t=>{
-let s=Math.max(0,Math.ceil((t.e-Date.now())/1000));
-return <div class="row${t.r?'ring':''}"><b>
-
-{t.m}분)</b><span>
-
-{t.id});draw()">확인</button></span></div>; }).join('')||"진행 중인 타이머 없음"; sList.innerHTML=d.s.map((x,i)=><div class="row"><span>
-
-{i},1);save()">X</button></div>).join('')||"없음"; rList.innerHTML=d.r.map((x,i)=><div class="row"><span>
-
-{i},1);save()">X</button></div>`).join('')||"없음";
+  tList.innerHTML=ts.map(t=>{
+    let s=Math.max(0,Math.ceil((t.e-Date.now())/1000));
+    return `<div class="row ${t.r?'ring':''}"><b>${t.n} (${t.m}분)</b><span>${t.r?'🔔울리는중!':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')} <button onclick="ts=ts.filter(x=>x.id!=${t.id});draw()">확인</button></span></div>`;
+  }).join('')||"진행 중인 타이머 없음";
+  sList.innerHTML=d.s.map((x,i)=>`<div class="row"><span>${x}</span><button onclick="d.s.splice(${i},1);save()">X</button></div>`).join('')||"없음";
+  rList.innerHTML=d.r.map((x,i)=>`<div class="row"><span>${x}</span><button onclick="d.r.splice(${i},1);save()">X</button></div>`).join('')||"없음";
 }
 
-// 1초 타이머 & 정각/30분 수시 공정 알림
 setInterval(()=>{
-let ring=0,now=new Date();
-ts.forEach(t=>{if(!t.r&&Date.now()>=t.e){t.r=1;ring=1}});
-if(ring&&!aInt)aInt=setInterval(()=>{
-let r=ts.filter(t=>t.r);
-if(!r.length){clearInterval(aInt);aInt=0;return}
-let msg=r.map(x=>${x.n} ${x.m}분!).join(' ');
-say(msg+" "+msg);
-},4000);
-if((now.getMinutes()===0||now.getMinutes()===30)&&now.getMinutes()!==lastM){lastM=now.getMinutes();chk()}
-draw();
+  let ring=0,now=new Date();
+  ts.forEach(t=>{if(!t.r&&Date.now()>=t.e){t.r=1;ring=1}});
+  if(ring&&!aInt)aInt=setInterval(()=>{
+    let r=ts.filter(t=>t.r);
+    if(!r.length){clearInterval(aInt);aInt=0;return}
+    let msg=r.map(x=>`${x.n} ${x.m}분!`).join(' ');
+    say(msg+" "+msg);
+  },4500);
+  if((now.getMinutes()===0||now.getMinutes()===30)&&now.getMinutes()!==lastM){lastM=now.getMinutes();chk()}
+  draw();
 },1000);
 
 if(d.url)syncSheet(); else save();
